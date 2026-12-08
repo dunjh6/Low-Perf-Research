@@ -1,0 +1,40 @@
+# t tests between arrest and control patients
+
+HP = data.frame(values = unlist(HP_duration, use.names = FALSE))
+CHP = data.frame(values = unlist(CHP_duration, use.names = FALSE)) 
+
+HN = data.frame(values = unlist(HN_duration, use.names = FALSE))
+CHN = data.frame(values = unlist(CHN_duration, use.names = FALSE)) 
+
+RV = data.frame(values = unlist(RV_duration, use.names = FALSE))
+CRV = data.frame(values = unlist(CRV_duration, use.names = FALSE)) 
+
+RN = data.frame(values = unlist(RN_duration, use.names = FALSE))
+CRN = data.frame(values = unlist(CRN_duration, use.names = FALSE)) 
+
+All_arrest = data.frame(values = unlist(All_arrest_duration, use.names = FALSE))
+All_control = data.frame(values = unlist(All_duration, use.names = FALSE)) 
+
+HPp = t.test(HP, CHP)$p.value
+HNp = t.test(HN, CHN)$p.value
+RVp = t.test(RV, CRV)$p.value
+RNp = t.test(RN, CRN)$p.value
+Allp = t.test(All_arrest, All_control)$p.value
+
+RawP = c(HPp, HNp, RVp, RNp, Allp)
+p_bh <- p.adjust(RawP, method = "BH")
+p_bh
+
+t.test(HP, CHP)
+t.test(HN, CHN)
+t.test(RV, CRV)
+t.test(RN, CRN)
+t.test(All_arrest, All_Control)
+
+# - t value indicates second value is larger
+
+CHP > HP 1.78e-8
+HN > CHN 1.6e-2
+CRV > RV 1.77e-12
+RN =/ CRN 0.75
+All_control > All_arrest 2.39e-5

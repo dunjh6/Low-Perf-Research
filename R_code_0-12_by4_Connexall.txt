@@ -1,0 +1,435 @@
+ 
+ #### Plotting other time frames by category
+
+# make a file for each category
+for (i in categories) {
+dummy_name = paste0(i, "_duration")
+
+# fill empty file with zeros, have number of columns be the number of patients in that category
+duration_data = data.frame(matrix(0, nrow=3, ncol=sum(demographics$PatientCategory == i)))
+
+# name rows based on time frame (0-4, 4-8, 8-12)
+rownames(duration_data) = c("0-4h", "4-8h", "8-12h")
+
+# get patients belonging to a given category
+category_subset = subset(demographics, PatientCategory == i)
+PatientCodesCategory = unique(category_subset$PatientCode)
+
+# go through each patient belonging to that category
+for (j in PatientCodesCategory) {
+j_subset = subset(lowperfdata, PatientCode == j)
+
+# sum duration data for different time frames
+j4_sum = sum(j_subset$Duration[j_subset$SecondsBeforeArrest/-3600 < 4])
+j8_sum = sum(j_subset$Duration[j_subset$SecondsBeforeArrest/-3600 >= 4 & j_subset$SecondsBeforeArrest/-3600 < 8])
+j12_sum = sum(j_subset$Duration[j_subset$SecondsBeforeArrest/-3600 >= 8 & j_subset$SecondsBeforeArrest/-3600 <= 12])
+
+# store position of patient code within category
+k = which(PatientCodesCategory == j)
+colnames(duration_data)[k] = j
+
+# input sum into growing matrix
+duration_data[1,k] = j4_sum
+duration_data[2,k] = j8_sum
+duration_data[3,k] = j12_sum
+
+}
+
+# after going through each patient in that category, rename the matrix to match the category
+assign(dummy_name, duration_data)
+
+}
+# files stores as HP_duration, HN_duration, RV_duration, RN_duration, Other_duration
+
+# all categories together
+duration_data = data.frame(matrix(0, nrow=3, ncol=sum(demographics$DataCollectionStart/3600 > 0)))
+rownames(duration_data) = c("0-4h", "4-8h", "8-12h")
+lowperfover12h = subset(lowperfdata, DataCollectionStart/3600 > 12)
+PatientCodes = unique(lowperfover12h$PatientCode)
+for (j in PatientCodes) {
+j_subset = subset(lowperfdata, PatientCode == j)
+j4_sum = sum(j_subset$Duration[j_subset$SecondsBeforeArrest/-3600 < 4])
+j8_sum = sum(j_subset$Duration[j_subset$SecondsBeforeArrest/-3600 >= 4 & j_subset$SecondsBeforeArrest/-3600 < 8])
+j12_sum = sum(j_subset$Duration[j_subset$SecondsBeforeArrest/-3600 >= 8 & j_subset$SecondsBeforeArrest/-3600 <= 12])
+k = which(PatientCodes == j)
+colnames(duration_data)[k] = j
+duration_data[1,k] = j4_sum
+duration_data[2,k] = j8_sum
+duration_data[3,k] = j12_sum}
+All_duration = duration_data
+
+## HP
+
+plot_data = t(log10(as.matrix(HP_duration)+1))
+
+# 1. Recreate your dataset with names in ID row
+df <- data.frame(
+  id = rownames(plot_data),
+  `0-4h`   = plot_data[,"0-4h"],
+  `4-8h` = plot_data[,"4-8h"],
+  `8-12h` = plot_data[,"8-12h"],
+  check.names = FALSE
+)
+
+# 2. Reshape from wide to long format
+df_long <- df %>%
+  pivot_longer(
+    cols = -id, 
+    names_to = "time_interval", 
+    values_to = "value"
+  ) %>%
+  # Ensure time intervals stay in chronological order instead of alphabetical
+  mutate(time_interval = factor(time_interval, levels = c("0-4h", "4-8h", "8-12h")))
+
+# 3. Create the ggplot
+HP_box = ggplot(df_long, aes(x = time_interval, y = value)) +
+  geom_boxplot(outlier.shape = NA, fill = "mediumorchid1", alpha = 0.5) +
+  geom_jitter(width = 0.2, height = 0, size = 2, alpha = 0.7, color = "mediumorchid4") +
+  labs(
+    x = "Time Interval before Arrest",
+    y = "Total Seconds per Time Interval: Log10 Scale",
+  ) + ggtitle("Hemodynamic: Pressors") +
+  theme_minimal() + theme(plot.title = element_text(hjust = 0.5, face="bold")) +
+  scale_y_continuous(breaks = c(0, 1, 2, 3, 4), labels = c("1", "10", "100", "1,000", "10,000"))
+  
+df_long$time_interval = as.factor(df_long$time_interval)
+model = aov(value ~ time_interval, data = df_long)
+print("HP ANOVA + TUKEY")	
+summary(model)
+tukey = TukeyHSD(model)
+print(tukey)
+
+## HN
+
+plot_data = t(log10(as.matrix(HN_duration)+1))
+
+# 1. Recreate your dataset with names in ID row
+df <- data.frame(
+  id = rownames(plot_data),
+  `0-4h`   = plot_data[,"0-4h"],
+  `4-8h` = plot_data[,"4-8h"],
+  `8-12h` = plot_data[,"8-12h"],
+  check.names = FALSE
+)
+
+# 2. Reshape from wide to long format
+df_long <- df %>%
+  pivot_longer(
+    cols = -id, 
+    names_to = "time_interval", 
+    values_to = "value"
+  ) %>%
+  # Ensure time intervals stay in chronological order instead of alphabetical
+  mutate(time_interval = factor(time_interval, levels = c("0-4h", "4-8h", "8-12h")))
+
+# 3. Create the ggplot
+HN_box = ggplot(df_long, aes(x = time_interval, y = value)) +
+  geom_boxplot(outlier.shape = NA, fill = "mediumorchid1", alpha = 0.5) +
+  geom_jitter(width = 0.2, height = 0, size = 2, alpha = 0.7, color = "mediumorchid4") +
+  labs(
+    x = "Time Interval before Arrest",
+    y = "Total Seconds per Time Interval: Log10 Scale",
+  ) + ggtitle("Hemodynamic: No Pressors") +
+  theme_minimal() + theme(plot.title = element_text(hjust = 0.5, face="bold")) +
+  scale_y_continuous(breaks = c(0, 1, 2, 3, 4), labels = c("1", "10", "100", "1,000", "10,000"))
+  
+df_long$time_interval = as.factor(df_long$time_interval)
+model = aov(value ~ time_interval, data = df_long)
+print("HN ANOVA + TUKEY")	
+summary(model)
+tukey = TukeyHSD(model)
+print(tukey)
+
+
+## RV
+
+plot_data = t(log10(as.matrix(RV_duration)+1))
+
+# 1. Recreate your dataset with names in ID row
+df <- data.frame(
+  id = rownames(plot_data),
+  `0-4h`   = plot_data[,"0-4h"],
+  `4-8h` = plot_data[,"4-8h"],
+  `8-12h` = plot_data[,"8-12h"],
+  check.names = FALSE
+)
+
+# 2. Reshape from wide to long format
+df_long <- df %>%
+  pivot_longer(
+    cols = -id, 
+    names_to = "time_interval", 
+    values_to = "value"
+  ) %>%
+  # Ensure time intervals stay in chronological order instead of alphabetical
+  mutate(time_interval = factor(time_interval, levels = c("0-4h", "4-8h", "8-12h")))
+
+# 3. Create the ggplot
+RV_box = ggplot(df_long, aes(x = time_interval, y = value)) +
+  geom_boxplot(outlier.shape = NA, fill = "mediumorchid1", alpha = 0.5) +
+  geom_jitter(width = 0.2, height = 0, size = 2, alpha = 0.7, color = "mediumorchid4") +
+  labs(
+    x = "Time Interval before Arrest",
+    y = "Total Seconds per Time Interval: Log10 Scale",
+  ) + ggtitle("Respiratory: Ventilated") +
+  theme_minimal() + theme(plot.title = element_text(hjust = 0.5, face="bold")) +
+  scale_y_continuous(breaks = c(0, 1, 2, 3, 4), labels = c("1", "10", "100", "1,000", "10,000"))
+  
+df_long$time_interval = as.factor(df_long$time_interval)
+model = aov(value ~ time_interval, data = df_long)
+print("RV ANOVA + TUKEY")	
+summary(model)
+tukey = TukeyHSD(model)
+print(tukey)
+
+
+## RN
+
+plot_data = t(log10(as.matrix(RN_duration)+1))
+
+# 1. Recreate your dataset with names in ID row
+df <- data.frame(
+  id = rownames(plot_data),
+  `0-4h`   = plot_data[,"0-4h"],
+  `4-8h` = plot_data[,"4-8h"],
+  `8-12h` = plot_data[,"8-12h"],
+  check.names = FALSE
+)
+
+# 2. Reshape from wide to long format
+df_long <- df %>%
+  pivot_longer(
+    cols = -id, 
+    names_to = "time_interval", 
+    values_to = "value"
+  ) %>%
+  # Ensure time intervals stay in chronological order instead of alphabetical
+  mutate(time_interval = factor(time_interval, levels = c("0-4h", "4-8h", "8-12h")))
+
+# 3. Create the ggplot
+RN_box = ggplot(df_long, aes(x = time_interval, y = value)) +
+  geom_boxplot(outlier.shape = NA, fill = "mediumorchid1", alpha = 0.5) +
+  geom_jitter(width = 0.2, height = 0, size = 2, alpha = 0.7, color = "mediumorchid4") +
+  labs(
+    x = "Time Interval before Arrest",
+    y = "Total Seconds per Time Interval: Log10 Scale",
+  ) + ggtitle("Respiratory: Not Ventilated") +
+  theme_minimal() + theme(plot.title = element_text(hjust = 0.5, face="bold")) +
+  scale_y_continuous(breaks = c(0, 1, 2, 3, 4), labels = c("1", "10", "100", "1,000", "10,000"))
+  
+df_long$time_interval = as.factor(df_long$time_interval)
+model = aov(value ~ time_interval, data = df_long)
+print("RN ANOVA + TUKEY")	
+summary(model)
+tukey = TukeyHSD(model)
+print(tukey)
+
+
+# Other
+
+plot_data = t(log10(as.matrix(Other_duration)+1))
+
+# 1. Recreate your dataset with names in ID row
+df <- data.frame(
+  id = rownames(plot_data),
+  `0-4h`   = plot_data[,"0-4h"],
+  `4-8h` = plot_data[,"4-8h"],
+  `8-12h` = plot_data[,"8-12h"],
+  check.names = FALSE
+)
+
+# 2. Reshape from wide to long format
+df_long <- df %>%
+  pivot_longer(
+    cols = -id, 
+    names_to = "time_interval", 
+    values_to = "value"
+  ) %>%
+  # Ensure time intervals stay in chronological order instead of alphabetical
+  mutate(time_interval = factor(time_interval, levels = c("0-4h", "4-8h", "8-12h")))
+
+# 3. Create the ggplot
+Other_box = ggplot(df_long, aes(x = time_interval, y = value)) +
+  geom_boxplot(outlier.shape = NA, fill = "mediumorchid1", alpha = 0.5) +
+  geom_jitter(width = 0.2, height = 0, size = 2, alpha = 0.7, color = "mediumorchid4") +
+  labs(
+    x = "Time Interval before Arrest",
+    y = "Total Seconds per Time Interval: Log10 Scale",
+  ) + ggtitle("Other Cause of Arrest") +
+  theme_minimal() + theme(plot.title = element_text(hjust = 0.5, face="bold")) +
+  scale_y_continuous(breaks = c(0, 1, 2, 3, 4), labels = c("1", "10", "100", "1,000", "10,000"))
+  
+df_long$time_interval = as.factor(df_long$time_interval)
+model = aov(value ~ time_interval, data = df_long)
+print("OTHER PATIENTS ANOVA + TUKEY")	
+summary(model)
+tukey = TukeyHSD(model)
+print(tukey)
+
+## All
+
+plot_data = t(log10(as.matrix(All_duration)+1))
+
+# 1. Recreate your dataset with names in ID row
+df <- data.frame(
+  id = rownames(plot_data),
+  `0-4h`   = plot_data[,"0-4h"],
+  `4-8h` = plot_data[,"4-8h"],
+  `8-12h` = plot_data[,"8-12h"],
+  check.names = FALSE
+)
+
+# 2. Reshape from wide to long format
+df_long <- df %>%
+  pivot_longer(
+    cols = -id, 
+    names_to = "time_interval", 
+    values_to = "value"
+  ) %>%
+  # Ensure time intervals stay in chronological order instead of alphabetical
+  mutate(time_interval = factor(time_interval, levels = c("0-4h", "4-8h", "8-12h")))
+
+# 3. Create the ggplot
+All_box = ggplot(df_long, aes(x = time_interval, y = value)) +
+  geom_boxplot(outlier.shape = NA, fill = "mediumorchid1", alpha = 0.5) +
+  geom_jitter(width = 0.2, height = 0, size = 2, alpha = 0.7, color = "mediumorchid4") +
+  labs(
+    x = "Time Interval before Arrest",
+    y = "Total Seconds per Time Interval: Log10 Scale",
+  ) + ggtitle("All Patients") +
+  theme_minimal() + theme(plot.title = element_text(hjust = 0.5, face="bold")) +
+  scale_y_continuous(breaks = c(0, 1, 2, 3, 4), labels = c("1", "10", "100", "1,000", "10,000"))
+
+df_long$time_interval = as.factor(df_long$time_interval)
+model = aov(value ~ time_interval, data = df_long)
+print("ALL PATIENTS ANOVA + TUKEY")	
+summary(model)
+tukey = TukeyHSD(model)
+print(tukey)
+
+## Combine Boxplots
+
+Combined_boxplot = (HP_box | HN_box) /
+(RV_box | RN_box) /
+(Other_box | All_box) +
+plot_annotation(
+    title = "Low Perfusion Alarms by Category per Time Interval Before Arrest, 0-12h",
+    theme = theme(plot.title = element_text(size = 14, face = "bold", hjust = 0.5))
+  ) & theme(axis.text=element_text(size=10), axis.title=element_text(size=12))
+  
+ ggsave(filename = "Combined_boxplot_0-12_by4.png", plot = Combined_boxplot, width = 15, height = 15, dpi = 300)
+ 
+ 
+ #### ------------------------- Results: ANOVA and Tukey, 0-12h by 4h increments
+
+[1] "ALL PATIENTS ANOVA + TUKEY"
+> summary(model)
+               Df Sum Sq Mean Sq F value Pr(>F)  
+time_interval   2   8.78   4.388   3.633 0.0291 *
+Residuals     135 163.06   1.208                 
+---
+Signif. codes:  0 ‘***’ 0.001 ‘**’ 0.01 ‘*’ 0.05 ‘.’ 0.1 ‘ ’ 1
+> tukey = TukeyHSD(model)
+> print(tukey)
+  Tukey multiple comparisons of means
+    95% family-wise confidence level
+
+Fit: aov(formula = value ~ time_interval, data = df_long)
+
+$time_interval
+                  diff        lwr         upr     p adj
+4-8h-0-4h  -0.57142049 -1.1144918 -0.02834919 0.0366753
+8-12h-0-4h -0.48886028 -1.0319316  0.05421102 0.0869812
+8-12h-4-8h  0.08256021 -0.4605111  0.62563151 0.9309929
+
+[1] "OTHER PATIENTS ANOVA + TUKEY"
+> summary(model)
+              Df Sum Sq Mean Sq F value Pr(>F)
+time_interval  2  1.211  0.6055       3  0.125
+Residuals      6  1.211  0.2018               
+> tukey = TukeyHSD(model)
+> print(tukey)
+  Tukey multiple comparisons of means
+    95% family-wise confidence level
+
+Fit: aov(formula = value ~ time_interval, data = df_long)
+
+$time_interval
+                    diff       lwr       upr     p adj
+4-8h-0-4h  -7.781513e-01 -1.903668 0.3473655 0.1654597
+8-12h-0-4h -7.781513e-01 -1.903668 0.3473655 0.1654597
+8-12h-4-8h  5.551115e-17 -1.125517 1.1255168 1.0000000
+
+[1] "RN ANOVA + TUKEY"
+> summary(model)
+              Df Sum Sq Mean Sq F value Pr(>F)
+time_interval  2  1.502   0.751   0.649  0.535
+Residuals     18 20.840   1.158               
+> tukey = TukeyHSD(model)
+> print(tukey)
+  Tukey multiple comparisons of means
+    95% family-wise confidence level
+
+Fit: aov(formula = value ~ time_interval, data = df_long)
+
+$time_interval
+                 diff       lwr       upr     p adj
+4-8h-0-4h  -0.6519773 -2.119850 0.8158951 0.5065387
+8-12h-0-4h -0.3812180 -1.849090 1.0866545 0.7875915
+8-12h-4-8h  0.2707594 -1.197113 1.7386318 0.8857670
+
+[1] "RV ANOVA + TUKEY"
+> summary(model)
+              Df Sum Sq Mean Sq F value Pr(>F)
+time_interval  2   2.15   1.077   0.895  0.416
+Residuals     45  54.12   1.203               
+> tukey = TukeyHSD(model)
+> print(tukey)
+  Tukey multiple comparisons of means
+    95% family-wise confidence level
+
+Fit: aov(formula = value ~ time_interval, data = df_long)
+
+$time_interval
+                  diff        lwr       upr     p adj
+4-8h-0-4h  -0.41950471 -1.3591990 0.5201896 0.5300531
+8-12h-0-4h -0.47412757 -1.4138219 0.4655667 0.4461037
+8-12h-4-8h -0.05462286 -0.9943172 0.8850714 0.9891203
+
+[1] "HN ANOVA + TUKEY"
+> summary(model)
+              Df Sum Sq Mean Sq F value Pr(>F)
+time_interval  2   2.94   1.468   0.485  0.625
+Residuals     15  45.39   3.026               
+> tukey = TukeyHSD(model)
+> print(tukey)
+  Tukey multiple comparisons of means
+    95% family-wise confidence level
+
+Fit: aov(formula = value ~ time_interval, data = df_long)
+
+$time_interval
+                 diff       lwr      upr     p adj
+4-8h-0-4h  -0.4072268 -3.015851 2.201397 0.9138668
+8-12h-0-4h -0.9844377 -3.593062 1.624186 0.6000018
+8-12h-4-8h -0.5772109 -3.185835 2.031413 0.8354310
+
+[1] "HP ANOVA + TUKEY"
+> summary(model)
+              Df Sum Sq Mean Sq F value   Pr(>F)    
+time_interval  2  22.07  11.034    9.64 0.000396 ***
+Residuals     39  44.64   1.145                     
+---
+Signif. codes:  0 ‘***’ 0.001 ‘**’ 0.01 ‘*’ 0.05 ‘.’ 0.1 ‘ ’ 1
+> tukey = TukeyHSD(model)
+> print(tukey)
+  Tukey multiple comparisons of means
+    95% family-wise confidence level
+
+Fit: aov(formula = value ~ time_interval, data = df_long)
+
+$time_interval
+                    diff        lwr        upr     p adj
+4-8h-0-4h  -1.5372271987 -2.5223756 -0.5520788 0.0014024
+8-12h-0-4h -1.5380682441 -2.5232167 -0.5529198 0.0013940
+8-12h-4-8h -0.0008410454 -0.9859895  0.9843074 0.9999976
